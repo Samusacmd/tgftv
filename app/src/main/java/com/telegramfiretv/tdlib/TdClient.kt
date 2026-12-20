@@ -150,6 +150,14 @@ object TdClient {
                 u.lastMessage?.let { m -> for (l in newMessageListeners) l(m) }
             }
 
+            TdApi.UpdateChatUnreadMentionCount.CONSTRUCTOR -> {
+                val u = obj as TdApi.UpdateChatUnreadMentionCount
+                synchronized(chats) {
+                    chats.firstOrNull { it.id == u.chatId }?.unreadMentionCount = u.unreadMentionCount
+                }
+                for (l in chatsListeners) l()
+            }
+
             TdApi.UpdateChatReadInbox.CONSTRUCTOR -> {
                 val u = obj as TdApi.UpdateChatReadInbox
                 synchronized(chats) {
@@ -273,6 +281,8 @@ object TdClient {
 
     fun openChat(chatId: Long) {
         client?.send(TdApi.OpenChat(chatId)) {}
+        // Aprendo la chat le menzioni si considerano viste: spegne la "@" nell'elenco.
+        client?.send(TdApi.ReadAllChatMentions(chatId)) {}
     }
 
     fun findChat(chatId: Long): TdApi.Chat? = synchronized(chats) { chats.firstOrNull { it.id == chatId } }

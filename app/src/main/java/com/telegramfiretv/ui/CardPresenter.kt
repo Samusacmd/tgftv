@@ -1,9 +1,15 @@
 package com.telegramfiretv.ui
 
 import android.content.Context
+import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.os.Handler
 import android.os.Looper
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import android.text.style.RelativeSizeSpan
+import android.text.style.StyleSpan
 import android.view.KeyEvent
 import android.view.ViewGroup
 import android.widget.Toast
@@ -11,6 +17,31 @@ import androidx.leanback.widget.ImageCardView
 import androidx.leanback.widget.Presenter
 import com.telegramfiretv.tdlib.TdClient
 import org.drinkless.tdlib.TdApi
+
+/**
+ * true se in questa chat sei stato menzionato/taggato e non l'hai ancora visto.
+ * Vale solo per gruppi (anche pubblici): mai per canali, chat private e bot.
+ */
+fun hasUnreadMention(chat: TdApi.Chat): Boolean {
+    if (chat.unreadMentionCount <= 0) return false
+    return when (chat.type.constructor) {
+        TdApi.ChatTypeBasicGroup.CONSTRUCTOR -> true
+        TdApi.ChatTypeSupergroup.CONSTRUCTOR -> !(chat.type as TdApi.ChatTypeSupergroup).isChannel
+        else -> false
+    }
+}
+
+/** Etichetta del tipo di chat, con una "@" evidenziata in coda se c'è una menzione da leggere. */
+fun withMentionBadge(chat: TdApi.Chat, label: String): CharSequence {
+    if (!hasUnreadMention(chat)) return label
+    val text = if (label.isEmpty()) "@" else "$label   @"
+    val at = text.length - 1
+    return SpannableString(text).apply {
+        setSpan(ForegroundColorSpan(0xFF4FC3F7.toInt()), at, at + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        setSpan(StyleSpan(Typeface.BOLD), at, at + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        setSpan(RelativeSizeSpan(1.5f), at, at + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+    }
+}
 
 class CardPresenter(private val thumbs: ThumbLoader) : Presenter() {
 
@@ -73,7 +104,7 @@ class CardPresenter(private val thumbs: ThumbLoader) : Presenter() {
         vh.chat = chat
         val card = viewHolder.view as ImageCardView
         card.titleText = chat.title
-        card.contentText = chatTypeLabel(chat)
+        card.contentText = withMentionBadge(chat, chatTypeLabel(chat))
 
         if (Settings.showChatImages(card.context)) {
             thumbs.load(card, chat.photo?.small, chat.photo?.minithumbnail?.data)

@@ -199,7 +199,7 @@ class PdfViewerActivity : Activity() {
                     String(b, Charsets.ISO_8859_1)
                 }
             }.getOrDefault("")
-            val diag = "[v1.6.1-pdfium] file=$size tdlib=$tdSize eof=${tail.contains("%%EOF")} ver=${head.take(8).filter { it.code in 32..126 }} enc=${tail.contains("/Encrypt")} xrefstm=${tail.contains("/XRef")}"
+            val diag = "[v${com.telegramfiretv.BuildConfig.VERSION_NAME}-pdfium] file=$size tdlib=$tdSize eof=${tail.contains("%%EOF")} ver=${head.take(8).filter { it.code in 32..126 }} enc=${tail.contains("/Encrypt")} xrefstm=${tail.contains("/XRef")}"
             val errors = ArrayList<String>()
             val names = arrayOf("pdfium", "sistema", "sistema-copia")
             // 1) pdfium (incluso nell'app); 2) PdfRenderer di sistema, sul file e su una copia.

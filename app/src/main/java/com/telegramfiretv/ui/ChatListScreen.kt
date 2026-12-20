@@ -82,7 +82,7 @@ class ChatGridFragment : VerticalGridSupportFragment() {
         val list = if (listName == "archive") TdClient.orderedArchiveChats() else TdClient.orderedMainChats()
         // Se la lista (ordine + id + titoli) è identica a quella già mostrata, non tocchiamo
         // l'adapter: evita la ricostruzione completa che causava lo sfarfallio.
-        val sig = list.joinToString("|") { "${it.id}:${it.title}" }
+        val sig = list.joinToString("|") { "${it.id}:${it.title}:${hasUnreadMention(it)}" }
         if (sig == lastSig) return
         lastSig = sig
         chatsAdapter.clear()
@@ -110,7 +110,7 @@ class ListChatPresenter(private val thumbs: ThumbLoader) : Presenter() {
         val chat = item as TdApi.Chat
         val v = viewHolder.view
         v.findViewById<TextView>(R.id.title).apply { text = chat.title; isSelected = true }
-        v.findViewById<TextView>(R.id.subtitle).text = chatType(chat)
+        v.findViewById<TextView>(R.id.subtitle).text = withMentionBadge(chat, chatType(chat))
         val thumb = v.findViewById<ImageView>(R.id.thumb)
         if (Settings.showChatImages(v.context)) {
             thumbs.loadImage(thumb, chat.photo?.small, chat.photo?.minithumbnail?.data)
