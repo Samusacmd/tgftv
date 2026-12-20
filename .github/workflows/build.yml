@@ -9,6 +9,12 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 120
+    env:
+      # Credenziali pCloud (opzionali): se mancano, il passaggio di upload viene saltato.
+      PCLOUD_USER: ${{ secrets.PCLOUD_USER }}
+      PCLOUD_PASSWORD: ${{ secrets.PCLOUD_PASSWORD }}
+      # Cartella pCloud degli aggiornamenti (il numero dopo "folder=" nel link di pCloud).
+      PCLOUD_FOLDER_ID: "32218182237"
 
     steps:
       - name: Checkout del progetto
@@ -127,3 +133,39 @@ jobs:
           name: FiregramTV-apk
           path: app/build/outputs/apk/debug/FiregramTV-*.apk
           if-no-files-found: error
+
+      - name: Carica l'APK su pCloud (cartella aggiornamenti)
+        if: ${{ env.PCLOUD_USER != '' && env.PCLOUD_PASSWORD != '' }}
+        run: |
+          set -e
+          apk="$(ls app/build/outputs/apk/debug/FiregramTV-*.apk | head -n1)"
+          echo "File da caricare: $apk"
+
+          # Login: pCloud ha due server (USA ed Europa); si prova il primo che accetta le credenziali.
+          host=""; auth=""
+          for h in api.pcloud.com eapi.pcloud.com; do
+            res="$(curl -sS -G "https://$h/userinfo" \
+              --data-urlencode "getauth=1" \
+              --data-urlencode "username=$PCLOUD_USER" \
+              --data-urlencode "password=$PCLOUD_PASSWORD" || true)"
+            if [ "$(echo "$res" | jq -r '.result // 1')" = "0" ]; then
+              host="$h"; auth="$(echo "$res" | jq -r '.auth')"; break
+            fi
+            echo "Login su $h non riuscito: $(echo "$res" | jq -r '.error // "risposta non valida"')"
+          done
+          if [ -z "$host" ]; then echo "Login pCloud fallito su entrambi i server." >&2; exit 1; fi
+          echo "::add-mask::$auth"
+          echo "Login riuscito su $host"
+
+          # Upload nella cartella: un file con lo stesso nome viene sostituito.
+          up="$(curl -sS -F "file=@${apk}" \
+            "https://$host/uploadfile?auth=${auth}&folderid=${PCLOUD_FOLDER_ID}&nopartial=1")"
+          if [ "$(echo "$up" | jq -r '.result // 1')" != "0" ]; then
+            echo "Upload fallito: $(echo "$up" | jq -r '.error // "risposta non valida"')" >&2
+            curl -sS "https://$host/logout?auth=${auth}" >/dev/null || true
+            exit 1
+          fi
+          echo "Caricato su pCloud: $(echo "$up" | jq -r '.metadata[0].name') (cartella id $(echo "$up" | jq -r '.metadata[0].parentfolderid'))"
+
+          # Chiude la sessione: il token non resta valido.
+          curl -sS "https://$host/logout?auth=${auth}" >/dev/null || true
